@@ -1,0 +1,1 @@
+Patched argument name "namespace" to "namespace_" in wlr-protocols/unstable/wlr-layer-shell-unstable-v1.xml

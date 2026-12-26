@@ -1,0 +1,8 @@
+sudo pacman -S --needed \
+    base-devel \
+    cmake ninja git pkgconf \
+    chafa \
+    ffmpeg \
+    freetype2 \
+    wayland wayland-protocols \
+    libglvnd mesa
