@@ -9,6 +9,7 @@ int main() {
     if(!display.init()){
         return 1;
     }
+    display.bindGlobals();
     display.terminate();
     return 0;
 }
