@@ -335,3 +335,37 @@ std::vector<const WaylandDisplay::GlobalInfo*> WaylandDisplay::findEveryGlobal(c
 
     return found;
 }
+
+
+wl_compositor* WaylandDisplay::getCompositor() const {
+    return compositor;
+}
+zwlr_layer_shell_v1* WaylandDisplay::getLayerShell() const {
+    return layerShell;
+}
+
+const std::vector<std::unique_ptr<Output>>& WaylandDisplay::getOutputs() const {
+    return outputs;
+}
+
+wl_display* WaylandDisplay::getDisplay() const {
+    return display;
+}
+
+bool WaylandDisplay::roundtrip(){
+    if(!display) return false;
+
+    return wl_display_roundtrip(display) >= 0;
+}
+
+int WaylandDisplay::dispatch(){
+    if(!display) return -1;
+
+    return wl_display_dispatch(display);
+}
+
+int WaylandDisplay::dispatchPending(){
+    if(!display) return -1;
+
+    return wl_display_dispatch_pending(display);
+}

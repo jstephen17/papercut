@@ -1,15 +1,23 @@
+
+#include <papercut/platform/wayland/WaylandBackend.hpp>
+
 #include <iostream>
-#include <papercut/platform/wayland/WaylandDisplay.hpp>
 
 int main() {
-    std::cout << "ASCII Wallpaper Engine\n";
-    
-    WaylandDisplay display;
-    
-    if(!display.init()){
+    WaylandBackend backend;
+
+    if (!backend.init()) {
         return 1;
     }
-    display.bindGlobals();
-    display.terminate();
+
+    std::cout << "Papercut is connected to the desktop.\n";
+    std::cout << "Press Ctrl+C to exit.\n";
+
+    while (backend.dispatch() != -1) {
+        // Process Wayland events.
+    }
+
+    backend.terminate();
+
     return 0;
 }

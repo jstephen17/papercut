@@ -9,6 +9,8 @@
 #include <vector>
 #include <memory>
 
+#include <papercut/platform/wayland/Output.hpp>
+
 class WaylandDisplay{
     public:
         bool init();
@@ -16,41 +18,22 @@ class WaylandDisplay{
         
         bool bindGlobals();
         void unbindGlobals();
+
+        wl_compositor* getCompositor() const;
+        zwlr_layer_shell_v1* getLayerShell() const;
+
+        const std::vector<std::unique_ptr<Output>>& getOutputs() const;
+        wl_display* getDisplay() const;
+
+        bool roundtrip();
+        int dispatch();
+        int dispatchPending();
         
     private:
         struct GlobalInfo{
             uint32_t name;
             uint32_t version;
             std::string interface;
-        };
-
-        struct Output {
-            uint32_t registryName = 0;
-            uint32_t version = 0;
-
-            wl_output* proxy = nullptr;
-
-            std::string name;
-            std::string description;
-
-            std::string make;
-            std::string model;
-
-            int32_t x = 0;
-            int32_t y = 0;
-
-            int32_t physicalWidth = 0;
-            int32_t physicalHeight = 0;
-
-            int32_t width = 0;
-            int32_t height = 0;
-
-            int32_t refreshRate = 0;
-            int32_t scale = 1;
-            int32_t transform = 0;
-
-            bool hasCurrentMode = false;
-            bool initialStateComplete = false;
         };
     
         wl_display* display = nullptr;
