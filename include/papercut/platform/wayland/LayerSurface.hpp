@@ -6,6 +6,24 @@
 #include <cstdint>
 
 class LayerSurface {
+
+    public:
+        bool init(
+            wl_compositor* compositor,
+            zwlr_layer_shell_v1* layerShell,
+            Output* output
+        );
+
+        bool isReady() const;
+        bool isSurfaceClosed() const;
+
+        uint32_t getWidth() const;
+        uint32_t getHeight() const;
+
+        wl_surface* getSurface() const;
+
+        void terminate();
+    
     private:
         wl_surface* surface = nullptr;
         zwlr_layer_surface_v1* layerSurface = nullptr;
@@ -32,19 +50,4 @@ class LayerSurface {
         );
 
         static const zwlr_layer_surface_v1_listener listener;
-
-    public:
-        bool init(
-            wl_compositor* compositor,
-            zwlr_layer_shell_v1* layerShell,
-            Output* output
-        );
-
-        bool isReady() const;
-        bool isSurfaceClosed() const;
-
-        uint32_t getWidth() const;
-        uint32_t getHeight() const;
-
-        void terminate();
 };

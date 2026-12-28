@@ -1,6 +1,10 @@
 #include <papercut/platform/wayland/WaylandDisplay.hpp>
 #include <iostream>
 
+WaylandDisplay::~WaylandDisplay(){
+    terminate();
+}
+
 void WaylandDisplay::global(
     void* data,
     wl_registry* registry,

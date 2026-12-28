@@ -1,8 +1,13 @@
 
 #include <papercut/platform/wayland/WaylandBackend.hpp>
 
+#include <glad/glad.h>
 #include <iostream>
 #include <memory>
+
+WaylandBackend::~WaylandBackend(){
+    terminate();
+}
 
 bool WaylandBackend::init() {
     if (!display.init()) {
@@ -52,9 +57,30 @@ bool WaylandBackend::init() {
         return false;
     }
 
-    std::cout << "Papercut Wayland backend initialized.\n"
-              << "Outputs: " << getOutputCount() << '\n'
-              << "Surfaces: " << getSurfaceCount() << '\n';
+    // Test Outputs and Surfaces
+    // std::cout << "Papercut Wayland backend initialized.\n"
+    //           << "Outputs: " << getOutputCount() << '\n'
+    //           << "Surfaces: " << getSurfaceCount() << '\n';
+    
+    if(!graphicsContext.init(
+            display.getDisplay(),
+            surfaces[0].get()->getSurface(),
+            static_cast<int>(surfaces[0].get()->getWidth()),
+            static_cast<int>(surfaces[0].get()->getHeight())
+    )){
+        std::cerr << "Graphics Context failed to initialize.\n";
+        terminate();
+        return false;
+    }
+
+    // Test render
+    graphicsContext.makeCurrent();
+
+    glViewport(0, 0, surfaces[0].get()->getWidth(), surfaces[0].get()->getHeight());
+    glClearColor(0.1f, 0.3f, 0.5f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    graphicsContext.swapBuffers();
 
     return true;
 }

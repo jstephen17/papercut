@@ -154,3 +154,7 @@ uint32_t LayerSurface::getWidth() const {
 uint32_t LayerSurface::getHeight() const {
     return height;
 }
+
+wl_surface* LayerSurface::getSurface() const {
+    return surface;
+}

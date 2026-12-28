@@ -13,6 +13,7 @@
 
 class WaylandDisplay{
     public:
+        ~WaylandDisplay();
         bool init();
         void terminate();
         

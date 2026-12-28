@@ -2,26 +2,31 @@
 
 #include <papercut/platform/wayland/WaylandDisplay.hpp>
 #include <papercut/platform/wayland/LayerSurface.hpp>
+#include <papercut/eglcontext/EGLGraphicsContext.hpp>
 
 #include <memory>
 #include <cstddef>
 #include <vector>
 
 class WaylandBackend {
-private:
-    WaylandDisplay display;
+    public:
+        ~WaylandBackend();
 
-    std::vector<std::unique_ptr<LayerSurface>> surfaces;
+        bool init();
+        void terminate();
+        bool isReady() const;
 
-public:
-    bool init();
-    void terminate();
-    bool isReady() const;
+        bool roundtrip();
+        int dispatch();
+        int dispatchPending();
 
-    bool roundtrip();
-    int dispatch();
-    int dispatchPending();
+        size_t getOutputCount() const;
+        size_t getSurfaceCount() const;
+    
+    private:
+        WaylandDisplay display;
 
-    size_t getOutputCount() const;
-    size_t getSurfaceCount() const;
+        std::vector<std::unique_ptr<LayerSurface>> surfaces;
+
+        EGLGraphicsContext graphicsContext;
 };
