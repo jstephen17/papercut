@@ -66,6 +66,12 @@ bool LayerSurface::init(
         return false;
     }
 
+    wl_region* emptyRegion = wl_compositor_create_region(compositor);
+
+    wl_surface_set_input_region(surface, emptyRegion);
+
+    wl_region_destroy(emptyRegion);
+
     layerSurface = zwlr_layer_shell_v1_get_layer_surface(
         layerShell,
         surface,

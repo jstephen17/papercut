@@ -3,6 +3,10 @@
 #include <papercut/platform/wayland/WaylandDisplay.hpp>
 #include <papercut/platform/wayland/LayerSurface.hpp>
 #include <papercut/eglcontext/EGLGraphicsContext.hpp>
+#include <papercut/renderer/Renderer.hpp>
+
+#include <papercut/renderer/Font.hpp>
+#include <papercut/renderer/TextRenderer.hpp>
 
 #include <memory>
 #include <cstddef>
@@ -25,8 +29,11 @@ class WaylandBackend {
     
     private:
         WaylandDisplay display;
-
         std::vector<std::unique_ptr<LayerSurface>> surfaces;
 
         EGLGraphicsContext graphicsContext;
+        Renderer renderer;
+
+        Font font;
+        TextRenderer textRenderer;
 };

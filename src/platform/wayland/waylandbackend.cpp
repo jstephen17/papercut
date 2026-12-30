@@ -64,21 +64,52 @@ bool WaylandBackend::init() {
     
     if(!graphicsContext.init(
             display.getDisplay(),
-            surfaces[0].get()->getSurface(),
-            static_cast<int>(surfaces[0].get()->getWidth()),
-            static_cast<int>(surfaces[0].get()->getHeight())
+            surfaces[0]->getSurface(),
+            static_cast<int>(surfaces[0]->getWidth()),
+            static_cast<int>(surfaces[0]->getHeight())
     )){
         std::cerr << "Graphics Context failed to initialize.\n";
         terminate();
         return false;
     }
 
-    // Test render
-    graphicsContext.makeCurrent();
+    font.loadFromFile(
+        "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf",
+        48
+    );
 
-    glViewport(0, 0, surfaces[0].get()->getWidth(), surfaces[0].get()->getHeight());
-    glClearColor(0.1f, 0.3f, 0.5f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
+    textRenderer.init();
+
+    // Test render
+    if(!graphicsContext.makeCurrent()){
+        terminate();
+        return false;
+    }
+    
+    int width = surfaces[0]->getWidth();
+    int height = surfaces[0]->getHeight();
+    glViewport(0, 0, width, height);
+
+    if(!renderer.init()){
+        terminate();
+        return false;
+    }
+
+    if(!renderer.loadImage("test_img2.png")){
+        terminate();
+        return false;
+    }
+
+    renderer.render();
+
+    textRenderer.drawText(
+        font,
+        "HELLO PAPERCUT",
+        100.0f,  
+        150.0f,  
+        static_cast<float>(width),
+        static_cast<float>(height)
+    );
 
     graphicsContext.swapBuffers();
 
@@ -86,6 +117,12 @@ bool WaylandBackend::init() {
 }
 
 void WaylandBackend::terminate() {
+    textRenderer.terminate();
+    font.terminate();
+
+    renderer.terminate();
+    graphicsContext.terminate();
+
     for (auto& surface : surfaces) {
         if (surface) {
             surface->terminate();
