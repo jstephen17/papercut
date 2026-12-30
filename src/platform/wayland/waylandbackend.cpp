@@ -102,13 +102,21 @@ bool WaylandBackend::init() {
 
     renderer.render();
 
-    textRenderer.drawText(
+    TextLayout layout;
+
+    layout.scale = 0.25f;
+    layout.lineSpacing = 1.0f;
+    layout.wrapMode = TextWrapMode::None;
+
+    std::string s = "";
+
+    textRenderer.drawTextCentered(
         font,
-        "HELLO PAPERCUT",
-        100.0f,  
-        150.0f,  
-        static_cast<float>(width),
-        static_cast<float>(height)
+        "HELLO PAPERCUT\n"
+        "ASCII WALLPAPER ENGINE",
+        width,
+        height,
+        layout
     );
 
     graphicsContext.swapBuffers();

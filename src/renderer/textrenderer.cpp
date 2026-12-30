@@ -1,7 +1,9 @@
 
 #include <papercut/renderer/TextRenderer.hpp>
 
+#include <algorithm>
 #include <iostream>
+#include <sstream>
 
 TextRenderer::~TextRenderer() {
     terminate();
@@ -27,8 +29,6 @@ bool TextRenderer::init() {
     glBindVertexArray(VAO);
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
 
-    // Reserve space for six vertices.
-    // Each vertex contains x, y, u, v.
     glBufferData(
         GL_ARRAY_BUFFER,
         sizeof(float) * 6 * 4,
@@ -37,25 +37,16 @@ bool TextRenderer::init() {
     );
 
     glVertexAttribPointer(
-        0,
-        2,
-        GL_FLOAT,
-        GL_FALSE,
-        4 * sizeof(float),
-        nullptr
+        0, 2, GL_FLOAT, GL_FALSE,
+        4 * sizeof(float), nullptr
     );
-
     glEnableVertexAttribArray(0);
 
     glVertexAttribPointer(
-        1,
-        2,
-        GL_FLOAT,
-        GL_FALSE,
+        1, 2, GL_FLOAT, GL_FALSE,
         4 * sizeof(float),
         reinterpret_cast<void*>(2 * sizeof(float))
     );
-
     glEnableVertexAttribArray(1);
 
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -63,10 +54,8 @@ bool TextRenderer::init() {
 
     shader.use();
 
-    GLint textureLocation = glGetUniformLocation(
-        shader.getID(),
-        "uTexture"
-    );
+    GLint textureLocation =
+        glGetUniformLocation(shader.getID(), "uTexture");
 
     glUniform1i(textureLocation, 0);
 
@@ -74,6 +63,132 @@ bool TextRenderer::init() {
     return true;
 }
 
+float TextRenderer::measureTextWidth(
+    const Font& font,
+    const std::string& text,
+    float scale
+) const {
+
+    if (!font.isLoaded() || scale <= 0.0f) {
+        return 0.0f;
+    }
+
+    float currentWidth = 0.0f;
+    float maximumWidth = 0.0f;
+
+    for (char character : text) {
+
+        if (character == '\n') {
+            maximumWidth = std::max(maximumWidth, currentWidth);
+            currentWidth = 0.0f;
+            continue;
+        }
+
+        const Glyph* glyph = font.getGlyph(character);
+
+        if (!glyph) {
+            continue;
+        }
+
+        currentWidth += glyph->advance * scale;
+    }
+
+    return std::max(maximumWidth, currentWidth);
+}
+
+// Text layout and wrapping
+std::vector<std::string> TextRenderer::layoutLines(
+    const Font& font,
+    const std::string& text,
+    float maxWidth,
+    float scale,
+    TextWrapMode wrapMode
+) const {
+
+    std::vector<std::string> lines;
+
+    if (text.empty()) {
+        return lines;
+    }
+
+    // Split explicit newlines first.
+    std::stringstream input(text);
+    std::string sourceLine;
+
+    while (std::getline(input, sourceLine)) {
+
+        if (wrapMode == TextWrapMode::None ||
+            maxWidth <= 0.0f) {
+
+            lines.push_back(sourceLine);
+            continue;
+        }
+
+        std::string currentLine;
+
+        for (char character : sourceLine) {
+
+            std::string candidate = currentLine + character;
+
+            if (measureTextWidth(font, candidate, scale) <= maxWidth ||
+                currentLine.empty()) {
+
+                currentLine = candidate;
+                continue;
+            }
+
+            if (wrapMode == TextWrapMode::Character) {
+
+                lines.push_back(currentLine);
+                currentLine = std::string(1, character);
+                continue;
+            }
+
+            // Word wrapping: prefer the last whitespace boundary.
+            size_t breakPosition = currentLine.find_last_of(" \t");
+
+            if (breakPosition == std::string::npos) {
+
+                // No whitespace available; fall back to character wrapping.
+                lines.push_back(currentLine);
+                currentLine = std::string(1, character);
+            }
+            else {
+
+                std::string nextLine =
+                    currentLine.substr(breakPosition + 1);
+
+                currentLine =
+                    currentLine.substr(0, breakPosition);
+
+                if (!currentLine.empty()) {
+                    lines.push_back(currentLine);
+                }
+
+                // Don't carry leading whitespace onto the next line.
+                while (!nextLine.empty() &&
+                       (nextLine.front() == ' ' ||
+                        nextLine.front() == '\t')) {
+                    nextLine.erase(nextLine.begin());
+                }
+
+                currentLine = nextLine + character;
+            }
+        }
+
+        lines.push_back(currentLine);
+    }
+
+    // Preserve a trailing explicit newline as an empty line.
+    if (!text.empty() && text.back() == '\n') {
+        lines.emplace_back();
+    }
+
+    return lines;
+}
+
+
+// Single-line renderer
 void TextRenderer::drawText(
     const Font& font,
     const std::string& text,
@@ -91,7 +206,9 @@ void TextRenderer::drawText(
         return;
     }
 
-    if (screenWidth <= 0.0f || screenHeight <= 0.0f || scale <= 0.0f) {
+    if (screenWidth <= 0.0f ||
+        screenHeight <= 0.0f ||
+        scale <= 0.0f) {
         return;
     }
 
@@ -105,16 +222,12 @@ void TextRenderer::drawText(
 
     glUniform3f(
         glGetUniformLocation(shader.getID(), "uTextColor"),
-        red,
-        green,
-        blue
+        red, green, blue
     );
 
     glActiveTexture(GL_TEXTURE0);
-
     glBindVertexArray(VAO);
 
-    // Glyph textures contain coverage in their red channel.
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -134,11 +247,10 @@ void TextRenderer::drawText(
         float width = glyph->width * scale;
         float height = glyph->height * scale;
 
-        if (glyph->textureID != 0 && width > 0.0f && height > 0.0f) {
+        if (glyph->textureID != 0 &&
+            width > 0.0f &&
+            height > 0.0f) {
 
-            // Two triangles forming one glyph quad.
-            // Top-left UV starts at (0, 0) because FreeType's
-            // bitmap rows are uploaded in top-to-bottom order.
             float vertices[6][4] = {
                 { xpos,         ypos + height, 0.0f, 1.0f },
                 { xpos,         ypos,          0.0f, 0.0f },
@@ -150,7 +262,6 @@ void TextRenderer::drawText(
             };
 
             glBindTexture(GL_TEXTURE_2D, glyph->textureID);
-
             glBindBuffer(GL_ARRAY_BUFFER, VBO);
 
             glBufferSubData(
@@ -163,7 +274,6 @@ void TextRenderer::drawText(
             glDrawArrays(GL_TRIANGLES, 0, 6);
         }
 
-        // Advance cursor to the next glyph.
         cursorX += glyph->advance * scale;
     }
 
@@ -172,6 +282,174 @@ void TextRenderer::drawText(
 
     glDisable(GL_BLEND);
 }
+
+
+// Multiline text renderer
+void TextRenderer::drawTextBlock(
+    const Font& font,
+    const std::string& text,
+    float x,
+    float y,
+    float screenWidth,
+    float screenHeight,
+    const TextLayout& layout,
+    float red,
+    float green,
+    float blue
+) {
+
+    if (!initialized || !font.isLoaded()) {
+        return;
+    }
+
+    if (layout.scale <= 0.0f ||
+        layout.lineSpacing <= 0.0f ||
+        screenWidth <= 0.0f ||
+        screenHeight <= 0.0f) {
+        return;
+    }
+
+    std::vector<std::string> lines = layoutLines(
+        font,
+        text,
+        layout.maxWidth,
+        layout.scale,
+        layout.wrapMode
+    );
+
+    if (lines.empty()) {
+        return;
+    }
+
+    float lineHeight =
+        font.getLineHeight() * layout.scale * layout.lineSpacing;
+
+    float ascender =
+        font.getAscender() * layout.scale;
+
+    float blockWidth = 0.0f;
+
+    for (const auto& line : lines) {
+        blockWidth = std::max(
+            blockWidth,
+            measureTextWidth(font, line, layout.scale)
+        );
+    }
+
+    // Alignment area: maxWidth when wrapping is enabled,
+    // otherwise the width of the longest actual line.
+    float alignmentWidth =
+        layout.maxWidth > 0.0f ? layout.maxWidth : blockWidth;
+
+    for (size_t i = 0; i < lines.size(); ++i) {
+
+        float lineWidth =
+            measureTextWidth(font, lines[i], layout.scale);
+
+        float lineX = x;
+
+        switch (layout.alignment) {
+
+            case TextAlignment::Center:
+                lineX += (alignmentWidth - lineWidth) * 0.5f;
+                break;
+
+            case TextAlignment::Right:
+                lineX += alignmentWidth - lineWidth;
+                break;
+
+            case TextAlignment::Left:
+            default:
+                break;
+        }
+
+        float baselineY = y + ascender + i * lineHeight;
+
+        drawText(
+            font,
+            lines[i],
+            lineX,
+            baselineY,
+            screenWidth,
+            screenHeight,
+            layout.scale,
+            red,
+            green,
+            blue
+        );
+    }
+}
+
+
+// Centered text block
+void TextRenderer::drawTextCentered(
+    const Font& font,
+    const std::string& text,
+    float screenWidth,
+    float screenHeight,
+    const TextLayout& layout,
+    float red,
+    float green,
+    float blue
+) {
+
+    if (!font.isLoaded() ||
+        screenWidth <= 0.0f ||
+        screenHeight <= 0.0f ||
+        layout.scale <= 0.0f ||
+        layout.lineSpacing <= 0.0f) {
+        return;
+    }
+
+    std::vector<std::string> lines = layoutLines(
+        font,
+        text,
+        layout.maxWidth,
+        layout.scale,
+        layout.wrapMode
+    );
+
+    if (lines.empty()) {
+        return;
+    }
+
+    float blockWidth = 0.0f;
+
+    for (const auto& line : lines) {
+        blockWidth = std::max(
+            blockWidth,
+            measureTextWidth(font, line, layout.scale)
+        );
+    }
+
+    float lineHeight =
+        font.getLineHeight() * layout.scale * layout.lineSpacing;
+
+    float blockHeight = lines.size() * lineHeight;
+
+    float x = (screenWidth - blockWidth) * 0.5f;
+    float y = (screenHeight - blockHeight) * 0.5f;
+
+    TextLayout centeredLayout = layout;
+    centeredLayout.alignment = TextAlignment::Center;
+
+    // Align against the actual text block width, not the full screen.
+    centeredLayout.maxWidth = blockWidth;
+
+    drawTextBlock(
+        font,
+        text,
+        x,
+        y,
+        screenWidth,
+        screenHeight,
+        centeredLayout,
+        red,
+        green,
+        blue
+    );
+}
+
 
 void TextRenderer::terminate() {
 
