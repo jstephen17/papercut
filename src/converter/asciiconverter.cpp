@@ -167,6 +167,65 @@ float calculateCellBrightness(
     return static_cast<float>(totalBrightness / pixelCount);
 }
 
+RGBColor calculateCellColor(
+    const std::vector<unsigned char>& pixels,
+    int imageWidth,
+    int imageHeight,
+    int columns,
+    int rows,
+    int cellX,
+    int cellY
+) {
+    int x0 = cellX * imageWidth / columns;
+    int x1 = (cellX + 1) * imageWidth / columns;
+
+    int y0 = cellY * imageHeight / rows;
+    int y1 = (cellY + 1) * imageHeight / rows;
+
+    x0 = std::clamp(x0, 0, imageWidth - 1);
+    y0 = std::clamp(y0, 0, imageHeight - 1);
+
+    x1 = std::clamp(std::max(x1, x0 + 1), 1, imageWidth);
+    y1 = std::clamp(std::max(y1, y0 + 1), 1, imageHeight);
+
+    double totalRed = 0.0;
+    double totalGreen = 0.0;
+    double totalBlue = 0.0;
+    double totalAlpha = 0.0;
+
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            const std::size_t index =
+                (static_cast<std::size_t>(y) * imageWidth + x) * 4;
+
+            const double alpha =
+                static_cast<double>(pixels[index + 3]) / 255.0;
+
+            totalRed += pixels[index] * alpha;
+            totalGreen += pixels[index + 1] * alpha;
+            totalBlue += pixels[index + 2] * alpha;
+
+            totalAlpha += alpha;
+        }
+    }
+
+    if (totalAlpha <= 0.0) {
+        return {0, 0, 0};
+    }
+
+    return {
+        static_cast<std::uint8_t>(
+            std::round(totalRed / totalAlpha)
+        ),
+        static_cast<std::uint8_t>(
+            std::round(totalGreen / totalAlpha)
+        ),
+        static_cast<std::uint8_t>(
+            std::round(totalBlue / totalAlpha)
+        )
+    };
+}
+
 char selectCharacter(
     float brightness,
     const std::string& ramp,
@@ -354,14 +413,16 @@ bool ASCIIConverter::convert(
         image.width * 4
     );
 
-    // Generate deterministic brightness-based ASCII output.
+    // Generate brightness-based ASCII output and matching color data.
     lines.reserve(rows);
-
-    bool invertBrightness = settings.invertBrightness;
+    colors.reserve(rows);
 
     for (int y = 0; y < rows; ++y) {
         std::string line;
         line.reserve(columns);
+
+        std::vector<RGBColor> colorLine;
+        colorLine.reserve(columns);
 
         for (int x = 0; x < columns; ++x) {
             const float brightness = calculateCellBrightness(
@@ -374,10 +435,27 @@ bool ASCIIConverter::convert(
                 y
             );
 
-            line += selectCharacter(brightness, ramp, invertBrightness);
+            const RGBColor color = calculateCellColor(
+                processedPixels,
+                image.width,
+                image.height,
+                columns,
+                rows,
+                x,
+                y
+            );
+
+            line += selectCharacter(
+                brightness,
+                ramp,
+                settings.invertBrightness
+            );
+
+            colorLine.push_back(color);
         }
 
         lines.push_back(std::move(line));
+        colors.push_back(std::move(colorLine));
     }
 
     return true;
@@ -417,6 +495,10 @@ const std::vector<std::string>& ASCIIConverter::getLines() const {
     return lines;
 }
 
+const std::vector<std::vector<RGBColor>>& ASCIIConverter::getColors() const {
+    return colors;
+}
+
 int ASCIIConverter::getColumns() const {
     return columns;
 }
@@ -427,6 +509,8 @@ int ASCIIConverter::getRows() const {
 
 void ASCIIConverter::clear() {
     lines.clear();
+    colors.clear();
+
     columns = 0;
     rows = 0;
 }

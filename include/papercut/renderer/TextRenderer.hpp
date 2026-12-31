@@ -3,6 +3,7 @@
 
 #include <papercut/renderer/Font.hpp>
 #include <papercut/renderer/Shader.hpp>
+#include <papercut/converter/ASCIICharacter.hpp>
 
 #include <glad/glad.h>
 
@@ -82,6 +83,17 @@ public:
         float red = 1.0f,
         float green = 1.0f,
         float blue = 1.0f
+    );
+
+    void drawColoredTextBlock(
+        const Font& font,
+        const std::vector<std::string>& lines,
+        const std::vector<std::vector<RGBColor>>& colors,
+        float x,
+        float y,
+        float screenWidth,
+        float screenHeight,
+        const TextLayout& layout
     );
 
     void terminate();

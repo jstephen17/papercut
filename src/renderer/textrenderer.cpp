@@ -451,6 +451,149 @@ void TextRenderer::drawTextCentered(
     );
 }
 
+void TextRenderer::drawColoredTextBlock(
+    const Font& font,
+    const std::vector<std::string>& lines,
+    const std::vector<std::vector<RGBColor>>& colors,
+    float x,
+    float y,
+    float screenWidth,
+    float screenHeight,
+    const TextLayout& layout
+) {
+    if (!initialized || !font.isLoaded()) {
+        return;
+    }
+
+    if (lines.empty() ||
+        lines.size() != colors.size() ||
+        layout.scale <= 0.0f ||
+        layout.lineSpacing <= 0.0f ||
+        screenWidth <= 0.0f ||
+        screenHeight <= 0.0f) {
+        return;
+    }
+
+    shader.use();
+
+    glUniform2f(
+        glGetUniformLocation(shader.getID(), "uScreenSize"),
+        screenWidth,
+        screenHeight
+    );
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindVertexArray(VAO);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
+    const float lineHeight =
+        font.getLineHeight() * layout.scale * layout.lineSpacing;
+
+    const float ascender =
+        font.getAscender() * layout.scale;
+
+    for (std::size_t row = 0; row < lines.size(); ++row) {
+        const std::string& line = lines[row];
+        const auto& colorLine = colors[row];
+
+        if (colorLine.size() != line.size()) {
+            glBindVertexArray(0);
+            glDisable(GL_BLEND);
+
+            std::cerr << "Character and color grid dimensions do not match.\n";
+            return;
+        }
+
+        const float lineWidth =
+            measureTextWidth(font, line, layout.scale);
+
+        float lineX = x;
+
+        const float alignmentWidth =
+            layout.maxWidth > 0.0f ? layout.maxWidth : lineWidth;
+
+        switch (layout.alignment) {
+            case TextAlignment::Center:
+                lineX += (alignmentWidth - lineWidth) * 0.5f;
+                break;
+
+            case TextAlignment::Right:
+                lineX += alignmentWidth - lineWidth;
+                break;
+
+            case TextAlignment::Left:
+            default:
+                break;
+        }
+
+        const float baselineY = y + ascender + row * lineHeight;
+
+        float cursorX = lineX;
+
+        for (std::size_t column = 0; column < line.size(); ++column) {
+            const char character = line[column];
+            const RGBColor& color = colorLine[column];
+
+            const Glyph* glyph = font.getGlyph(character);
+
+            if (!glyph) {
+                continue;
+            }
+
+            const float xpos =
+                cursorX + glyph->bearingX * layout.scale;
+
+            const float ypos =
+                baselineY - glyph->bearingY * layout.scale;
+
+            const float width = glyph->width * layout.scale;
+            const float height = glyph->height * layout.scale;
+
+            if (glyph->textureID != 0 &&
+                width > 0.0f &&
+                height > 0.0f) {
+
+                glUniform3f(
+                    glGetUniformLocation(shader.getID(), "uTextColor"),
+                    color.r / 255.0f,
+                    color.g / 255.0f,
+                    color.b / 255.0f
+                );
+
+                float vertices[6][4] = {
+                    { xpos,         ypos + height, 0.0f, 1.0f },
+                    { xpos,         ypos,          0.0f, 0.0f },
+                    { xpos + width, ypos,          1.0f, 0.0f },
+
+                    { xpos,         ypos + height, 0.0f, 1.0f },
+                    { xpos + width, ypos,          1.0f, 0.0f },
+                    { xpos + width, ypos + height, 1.0f, 1.0f }
+                };
+
+                glBindTexture(GL_TEXTURE_2D, glyph->textureID);
+                glBindBuffer(GL_ARRAY_BUFFER, VBO);
+
+                glBufferSubData(
+                    GL_ARRAY_BUFFER,
+                    0,
+                    sizeof(vertices),
+                    vertices
+                );
+
+                glDrawArrays(GL_TRIANGLES, 0, 6);
+            }
+
+            cursorX += glyph->advance * layout.scale;
+        }
+    }
+
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    glDisable(GL_BLEND);
+}
 
 void TextRenderer::terminate() {
 

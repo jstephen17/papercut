@@ -3,6 +3,7 @@
 
 #include <papercut/converter/ImageData.hpp>
 #include <papercut/converter/ConversionSettings.hpp>
+#include <papercut/converter/ASCIICharacter.hpp>
 
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@ public:
     bool saveToFile(const std::string& filepath) const;
 
     const std::vector<std::string>& getLines() const;
+    const std::vector<std::vector<RGBColor>>& getColors() const;
 
     int getColumns() const;
     int getRows() const;
@@ -25,6 +27,7 @@ public:
 
 private:
     std::vector<std::string> lines;
+    std::vector<std::vector<RGBColor>> colors;
 
     int columns = 0;
     int rows = 0;

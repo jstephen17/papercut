@@ -5,6 +5,7 @@
 #include <papercut/eglcontext/EGLGraphicsContext.hpp>
 #include <papercut/renderer/Font.hpp>
 #include <papercut/renderer/TextRenderer.hpp>
+#include <papercut/converter/ASCIICharacter.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -19,7 +20,12 @@ public:
     WaylandBackend(const WaylandBackend&) = delete;
     WaylandBackend& operator=(const WaylandBackend&) = delete;
 
-    bool init(const std::vector<std::string>& lines);
+    bool init(
+        const std::vector<std::string>& lines,
+        const std::vector<std::vector<RGBColor>>& colors,
+        bool colorEnabled
+    );
+
     void terminate();
 
     bool isReady() const;
@@ -31,7 +37,11 @@ public:
     size_t getSurfaceCount() const;
 
 private:
-    bool render(const std::vector<std::string>& lines);
+    bool render(
+        const std::vector<std::string>& lines,
+        const std::vector<std::vector<RGBColor>>& colors,
+        bool colorEnabled
+    );
 
     WaylandDisplay display;
     std::vector<std::unique_ptr<LayerSurface>> surfaces;

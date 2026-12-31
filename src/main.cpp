@@ -41,6 +41,8 @@ void printUsage(std::ostream& out) {
         "  --threshold <number>     Enable threshold: 0.0 to 1.0\n"
         "  --preprocessing          Enable Chafa preprocessing\n"
         "  --invertbrightness       Enable brightness inversion\n"
+        "  --monochrome             Display monochrome ascii (default)\n"
+        "  --color             Display colored ascii\n"
         "  -h, --help               Show this help\n";
 }
 
@@ -116,7 +118,11 @@ bool parseSetCommand(
         const std::string option = argv[i];
         std::string value;
 
-        if (option == "--invertbrightness") {
+    if (option == "--color") {
+        settings.colorEnabled = true;
+    } else if (option == "--monochrome") {
+        settings.colorEnabled = false;
+    } else if (option == "--invertbrightness") {
             settings.invertBrightness = true;
         }else if (option == "--preprocessing") {
             settings.preprocessingEnabled = true;
@@ -346,7 +352,7 @@ int runSet(
 
     WaylandBackend backend;
 
-    if (!backend.init(converter.getLines())) {
+    if (!backend.init(converter.getLines(), converter.getColors(), settings.colorEnabled)) {
         close(signalFd);
         sigprocmask(SIG_SETMASK, &previousMask, nullptr);
         return 1;

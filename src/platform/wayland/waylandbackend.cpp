@@ -16,7 +16,11 @@ WaylandBackend::~WaylandBackend() {
     terminate();
 }
 
-bool WaylandBackend::init(const std::vector<std::string>& lines) {
+bool WaylandBackend::init(
+    const std::vector<std::string>& lines,
+    const std::vector<std::vector<RGBColor>>& colors,
+    bool colorEnabled
+) {
     if (graphicsContext.isInitialized() || !surfaces.empty()) {
         std::cerr << "Wayland backend is already initialized.\n";
         return false;
@@ -25,6 +29,18 @@ bool WaylandBackend::init(const std::vector<std::string>& lines) {
     if (lines.empty()) {
         std::cerr << "Cannot display empty ASCII output.\n";
         return false;
+    }
+
+    if (lines.size() != colors.size()) {
+        std::cerr << "ASCII character and color grid dimensions do not match.\n";
+        return false;
+    }
+
+    for (std::size_t row = 0; row < lines.size(); ++row) {
+        if (lines[row].size() != colors[row].size()) {
+            std::cerr << "ASCII character and color grid dimensions do not match.\n";
+            return false;
+        }
     }
 
     if (!display.init()) {
@@ -105,7 +121,7 @@ bool WaylandBackend::init(const std::vector<std::string>& lines) {
         return false;
     }
 
-    if (!render(lines)) {
+    if (!render(lines, colors, colorEnabled)) {
         terminate();
         return false;
     }
@@ -113,7 +129,11 @@ bool WaylandBackend::init(const std::vector<std::string>& lines) {
     return true;
 }
 
-bool WaylandBackend::render(const std::vector<std::string>& lines) {
+bool WaylandBackend::render(
+    const std::vector<std::string>& lines,
+    const std::vector<std::vector<RGBColor>>& colors,
+    bool colorEnabled
+) {
     if (!graphicsContext.isInitialized() || !font.isLoaded() ||
         !textRenderer.isInitialized() || surfaces.empty()) {
         return false;
@@ -179,18 +199,31 @@ bool WaylandBackend::render(const std::vector<std::string>& lines) {
     glClearColor(0.025f, 0.025f, 0.03f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    textRenderer.drawTextBlock(
-        font,
-        block,
-        x,
-        y,
-        screenWidth,
-        screenHeight,
-        layout,
-        0.88f,
-        0.90f,
-        0.94f
-    );
+    if (colorEnabled) {
+        textRenderer.drawColoredTextBlock(
+            font,
+            lines,
+            colors,
+            x,
+            y,
+            screenWidth,
+            screenHeight,
+            layout
+        );
+    } else {
+        textRenderer.drawTextBlock(
+            font,
+            block,
+            x,
+            y,
+            screenWidth,
+            screenHeight,
+            layout,
+            0.88f,
+            0.90f,
+            0.94f
+        );
+    }
 
     return graphicsContext.swapBuffers();
 }

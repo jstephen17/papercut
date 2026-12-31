@@ -26,4 +26,5 @@ struct ConversionSettings {
     // Chafa preprocessing
     bool preprocessingEnabled = false;
     bool invertBrightness = false;
+    bool colorEnabled = false;
 };
