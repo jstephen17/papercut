@@ -51,7 +51,7 @@ bool EGLGraphicsContext::init(
         return false;
     }
 
-    eglInitialized = false;
+    eglInitialized = true;
 
     EGLint configAttrib[] = {
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,

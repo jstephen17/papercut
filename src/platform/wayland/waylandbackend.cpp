@@ -1,15 +1,32 @@
-
 #include <papercut/platform/wayland/WaylandBackend.hpp>
 
 #include <glad/glad.h>
-#include <iostream>
-#include <memory>
 
-WaylandBackend::~WaylandBackend(){
+#include <algorithm>
+#include <iostream>
+#include <string>
+
+namespace {
+constexpr const char* FONT_PATH =
+    "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf";
+constexpr unsigned int FONT_SIZE = 18;
+}
+
+WaylandBackend::~WaylandBackend() {
     terminate();
 }
 
-bool WaylandBackend::init() {
+bool WaylandBackend::init(const std::vector<std::string>& lines) {
+    if (graphicsContext.isInitialized() || !surfaces.empty()) {
+        std::cerr << "Wayland backend is already initialized.\n";
+        return false;
+    }
+
+    if (lines.empty()) {
+        std::cerr << "Cannot display empty ASCII output.\n";
+        return false;
+    }
+
     if (!display.init()) {
         std::cerr << "Failed to initialize Wayland display.\n";
         return false;
@@ -22,21 +39,21 @@ bool WaylandBackend::init() {
     }
 
     const auto& outputs = display.getOutputs();
-
     if (outputs.empty()) {
         std::cerr << "No Wayland outputs available.\n";
         terminate();
         return false;
     }
 
+    // Create a background layer surface for each detected output.
+    // The current MVP renders through the first output only.
     for (const auto& output : outputs) {
         auto surface = std::make_unique<LayerSurface>();
 
         if (!surface->init(
-            display.getCompositor(),
-            display.getLayerShell(),
-            output.get()
-        )) {
+                display.getCompositor(),
+                display.getLayerShell(),
+                output.get())) {
             std::cerr << "Failed to initialize layer surface.\n";
             terminate();
             return false;
@@ -45,90 +62,148 @@ bool WaylandBackend::init() {
         surfaces.push_back(std::move(surface));
     }
 
-    if (!display.roundtrip()) {
-        std::cerr << "Failed to receive Wayland configure events.\n";
+    if (!display.roundtrip() || !isReady()) {
+        std::cerr << "Wayland layer surfaces were not configured.\n";
         terminate();
         return false;
     }
 
-    if (!isReady()) {
-        std::cerr << "Not all layer surfaces were configured.\n";
-        terminate();
-        return false;
-    }
+    LayerSurface& target = *surfaces.front();
 
-    // Test Outputs and Surfaces
-    // std::cout << "Papercut Wayland backend initialized.\n"
-    //           << "Outputs: " << getOutputCount() << '\n'
-    //           << "Surfaces: " << getSurfaceCount() << '\n';
-    
-    if(!graphicsContext.init(
+    if (!graphicsContext.init(
             display.getDisplay(),
-            surfaces[0]->getSurface(),
-            static_cast<int>(surfaces[0]->getWidth()),
-            static_cast<int>(surfaces[0]->getHeight())
-    )){
-        std::cerr << "Graphics Context failed to initialize.\n";
+            target.getSurface(),
+            static_cast<int>(target.getWidth()),
+            static_cast<int>(target.getHeight()))) {
+        std::cerr << "Failed to initialize EGL graphics context.\n";
         terminate();
         return false;
     }
 
-    font.loadFromFile(
-        "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf",
-        48
+    // All OpenGL resources must be created after EGL has made its context current.
+    if (!graphicsContext.makeCurrent()) {
+        terminate();
+        return false;
+    }
+
+    glViewport(
+        0,
+        0,
+        static_cast<GLsizei>(target.getWidth()),
+        static_cast<GLsizei>(target.getHeight())
     );
 
-    textRenderer.init();
-
-    // Test render
-    if(!graphicsContext.makeCurrent()){
-        terminate();
-        return false;
-    }
-    
-    int width = surfaces[0]->getWidth();
-    int height = surfaces[0]->getHeight();
-    glViewport(0, 0, width, height);
-
-    if(!renderer.init()){
+    if (!font.loadFromFile(FONT_PATH, FONT_SIZE)) {
+        std::cerr << "Failed to load Papercut font: " << FONT_PATH << '\n';
         terminate();
         return false;
     }
 
-    if(!renderer.loadImage("test_img2.png")){
+    if (!textRenderer.init()) {
+        std::cerr << "Failed to initialize text renderer.\n";
         terminate();
         return false;
     }
 
-    renderer.render();
-
-    TextLayout layout;
-
-    layout.scale = 0.25f;
-    layout.lineSpacing = 1.0f;
-    layout.wrapMode = TextWrapMode::None;
-
-    std::string s = "";
-
-    textRenderer.drawTextCentered(
-        font,
-        "HELLO PAPERCUT\n"
-        "ASCII WALLPAPER ENGINE",
-        width,
-        height,
-        layout
-    );
-
-    graphicsContext.swapBuffers();
+    if (!render(lines)) {
+        terminate();
+        return false;
+    }
 
     return true;
 }
 
+bool WaylandBackend::render(const std::vector<std::string>& lines) {
+    if (!graphicsContext.isInitialized() || !font.isLoaded() ||
+        !textRenderer.isInitialized() || surfaces.empty()) {
+        return false;
+    }
+
+    const float screenWidth = static_cast<float>(surfaces.front()->getWidth());
+    const float screenHeight = static_cast<float>(surfaces.front()->getHeight());
+
+    const Glyph* referenceGlyph = font.getGlyph('M');
+    if (!referenceGlyph || referenceGlyph->advance == 0 ||
+        font.getLineHeight() <= 0.0f) {
+        std::cerr << "Loaded font has invalid monospace metrics.\n";
+        return false;
+    }
+
+    size_t columnCount = 0;
+    for (const auto& line : lines) {
+        columnCount = std::max(columnCount, line.size());
+    }
+
+    const float textWidth =
+        static_cast<float>(columnCount) *
+        static_cast<float>(referenceGlyph->advance);
+
+    const float textHeight =
+        static_cast<float>(lines.size()) * font.getLineHeight();
+
+    if (textWidth <= 0.0f || textHeight <= 0.0f) {
+        std::cerr << "ASCII output has invalid dimensions.\n";
+        return false;
+    }
+
+    const float scale = std::min(
+        1.0f,
+        std::min(screenWidth / textWidth, screenHeight / textHeight)
+    );
+
+    std::string block;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        block += lines[i];
+        if (i + 1 < lines.size()) {
+            block += '\n';
+        }
+    }
+
+    TextLayout layout;
+    layout.scale = scale;
+    layout.lineSpacing = 1.0f;
+    layout.wrapMode = TextWrapMode::None;
+    layout.alignment = TextAlignment::Left;
+
+    const float scaledWidth = textWidth * scale;
+    const float scaledHeight = textHeight * scale;
+    const float x = (screenWidth - scaledWidth) * 0.5f;
+    const float y = (screenHeight - scaledHeight) * 0.5f;
+
+    glViewport(
+        0,
+        0,
+        static_cast<GLsizei>(screenWidth),
+        static_cast<GLsizei>(screenHeight)
+    );
+    glClearColor(0.025f, 0.025f, 0.03f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    textRenderer.drawTextBlock(
+        font,
+        block,
+        x,
+        y,
+        screenWidth,
+        screenHeight,
+        layout,
+        0.88f,
+        0.90f,
+        0.94f
+    );
+
+    return graphicsContext.swapBuffers();
+}
+
 void WaylandBackend::terminate() {
+    // GL resources must be released while the EGL context still exists.
+    if (graphicsContext.isInitialized()) {
+        graphicsContext.makeCurrent();
+    }
+
     textRenderer.terminate();
     font.terminate();
 
-    renderer.terminate();
     graphicsContext.terminate();
 
     for (auto& surface : surfaces) {
@@ -136,7 +211,6 @@ void WaylandBackend::terminate() {
             surface->terminate();
         }
     }
-
     surfaces.clear();
 
     display.terminate();
@@ -156,16 +230,12 @@ bool WaylandBackend::isReady() const {
     return true;
 }
 
-bool WaylandBackend::roundtrip() {
-    return display.roundtrip();
-}
-
 int WaylandBackend::dispatch() {
     return display.dispatch();
 }
 
-int WaylandBackend::dispatchPending() {
-    return display.dispatchPending();
+wl_display* WaylandBackend::getDisplay() const {
+    return display.getDisplay();
 }
 
 size_t WaylandBackend::getOutputCount() const {

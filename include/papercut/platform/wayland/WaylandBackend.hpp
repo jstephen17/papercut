@@ -3,37 +3,40 @@
 #include <papercut/platform/wayland/WaylandDisplay.hpp>
 #include <papercut/platform/wayland/LayerSurface.hpp>
 #include <papercut/eglcontext/EGLGraphicsContext.hpp>
-#include <papercut/renderer/Renderer.hpp>
-
 #include <papercut/renderer/Font.hpp>
 #include <papercut/renderer/TextRenderer.hpp>
 
-#include <memory>
 #include <cstddef>
+#include <memory>
+#include <string>
 #include <vector>
 
 class WaylandBackend {
-    public:
-        ~WaylandBackend();
+public:
+    WaylandBackend() = default;
+    ~WaylandBackend();
 
-        bool init();
-        void terminate();
-        bool isReady() const;
+    WaylandBackend(const WaylandBackend&) = delete;
+    WaylandBackend& operator=(const WaylandBackend&) = delete;
 
-        bool roundtrip();
-        int dispatch();
-        int dispatchPending();
+    bool init(const std::vector<std::string>& lines);
+    void terminate();
 
-        size_t getOutputCount() const;
-        size_t getSurfaceCount() const;
-    
-    private:
-        WaylandDisplay display;
-        std::vector<std::unique_ptr<LayerSurface>> surfaces;
+    bool isReady() const;
+    int dispatch();
 
-        EGLGraphicsContext graphicsContext;
-        Renderer renderer;
+    wl_display* getDisplay() const;
 
-        Font font;
-        TextRenderer textRenderer;
+    size_t getOutputCount() const;
+    size_t getSurfaceCount() const;
+
+private:
+    bool render(const std::vector<std::string>& lines);
+
+    WaylandDisplay display;
+    std::vector<std::unique_ptr<LayerSurface>> surfaces;
+
+    EGLGraphicsContext graphicsContext;
+    Font font;
+    TextRenderer textRenderer;
 };

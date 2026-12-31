@@ -19,12 +19,17 @@ void LayerSurface::configure(
 
     self->width = width;
     self->height = height;
-    self->isConfigured = true;
 
-    std::cout
-        << "Layer surface configured: "
-        << width << "x" << height
-        << '\n';
+    if (!self->isConfigured) {
+        std::cout
+            << "Layer surface configured: "
+            << width << "x" << height
+            << '\n';
+    } else {
+        
+    }
+
+    self->isConfigured = true;
 }
 
 void LayerSurface::closed(

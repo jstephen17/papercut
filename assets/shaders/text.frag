@@ -12,5 +12,5 @@ void main()
 {
     float alpha = texture(uTexture, TexCoord).r;
 
-    FragColor = vec4(uTextColor, alpha);
+    FragColor = vec4(uTextColor * alpha, alpha);
 }

@@ -100,6 +100,9 @@ bool Renderer::loadImage(const std::string& filepath) {
 }
 
 void Renderer::render() {
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
     if (VAO == 0 || !shader.isLoaded() || !texture.isLoaded()) {
         return;
     }
