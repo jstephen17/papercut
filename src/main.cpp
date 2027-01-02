@@ -21,6 +21,9 @@
 namespace {
 volatile std::sig_atomic_t keepRunning = 1;
 
+std::string DEFAULT_FONT_PATH = "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf";
+unsigned int DEFAULT_FONT_SIZE = 18;
+
 void handleSignal(int) {
     keepRunning = 0;
 }
@@ -352,7 +355,7 @@ int runSet(
 
     WaylandBackend backend;
 
-    if (!backend.init(converter.getLines(), converter.getColors(), settings.colorEnabled)) {
+    if (!backend.init(converter.getLines(), converter.getColors(), settings.colorEnabled, settings.fontpath, settings.fontsize)) {
         close(signalFd);
         sigprocmask(SIG_SETMASK, &previousMask, nullptr);
         return 1;
@@ -403,6 +406,21 @@ int main(int argc, char* argv[]) {
 
     std::string imagePath;
     ConversionSettings settings;
+
+    settings.fontpath = DEFAULT_FONT_PATH;
+    settings.fontsize = DEFAULT_FONT_SIZE;
+
+    float characterAspectRatio = 0.0f;
+
+    if (!Font::measureCharacterAspectRatio(
+            "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf",
+            18,
+            characterAspectRatio)) {
+        std::cerr << "Failed to measure font metrics.\n";
+        return 1;
+    }
+
+    settings.characterAspectRatio = characterAspectRatio;
 
     if (!parseSetCommand(argc, argv, imagePath, settings)) {
         return 1;

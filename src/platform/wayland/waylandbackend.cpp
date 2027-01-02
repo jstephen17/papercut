@@ -6,12 +6,6 @@
 #include <iostream>
 #include <string>
 
-namespace {
-constexpr const char* FONT_PATH =
-    "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf";
-constexpr unsigned int FONT_SIZE = 18;
-}
-
 WaylandBackend::~WaylandBackend() {
     terminate();
 }
@@ -19,7 +13,9 @@ WaylandBackend::~WaylandBackend() {
 bool WaylandBackend::init(
     const std::vector<std::string>& lines,
     const std::vector<std::vector<RGBColor>>& colors,
-    bool colorEnabled
+    bool colorEnabled,
+    std::string font_path,
+    unsigned int font_size
 ) {
     if (graphicsContext.isInitialized() || !surfaces.empty()) {
         std::cerr << "Wayland backend is already initialized.\n";
@@ -109,8 +105,8 @@ bool WaylandBackend::init(
         static_cast<GLsizei>(target.getHeight())
     );
 
-    if (!font.loadFromFile(FONT_PATH, FONT_SIZE)) {
-        std::cerr << "Failed to load Papercut font: " << FONT_PATH << '\n';
+    if (!font.loadFromFile(font_path.c_str(), font_size)) {
+        std::cerr << "Failed to load Papercut font: " << font_path << '\n';
         terminate();
         return false;
     }

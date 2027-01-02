@@ -23,7 +23,9 @@ public:
     bool init(
         const std::vector<std::string>& lines,
         const std::vector<std::vector<RGBColor>>& colors,
-        bool colorEnabled
+        bool colorEnabled,
+        std::string font_path,
+        unsigned int font_size
     );
 
     void terminate();

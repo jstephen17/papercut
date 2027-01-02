@@ -40,6 +40,12 @@ public:
 
     bool isLoaded() const;
 
+    static bool measureCharacterAspectRatio(
+        const std::string& filepath,
+        unsigned int fontSize,
+        float& aspectRatio
+    );
+
 private:
     FT_Library library = nullptr;
     FT_Face face = nullptr;

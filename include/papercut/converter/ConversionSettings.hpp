@@ -9,7 +9,7 @@ enum class CharacterSet {
 };
 
 struct ConversionSettings {
-    int columns = 120;
+    int columns = 180;
     float characterAspectRatio = 0.5f;
 
     CharacterSet characterSet = CharacterSet::Basic;
@@ -21,10 +21,13 @@ struct ConversionSettings {
 
     // Optional binary threshold
     bool thresholdEnabled = false;
-    float brightnessThreshold = 0.5f;  // 0.0 to 1.0
+    float brightnessThreshold = 0.25f;  // 0.0 to 1.0
 
     // Chafa preprocessing
     bool preprocessingEnabled = false;
     bool invertBrightness = false;
     bool colorEnabled = false;
+
+    std::string fontpath = "";
+    unsigned int fontsize = 18;
 };

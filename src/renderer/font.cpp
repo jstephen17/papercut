@@ -5,6 +5,51 @@
 #include <algorithm>
 #include <vector>
 
+bool Font::measureCharacterAspectRatio(
+    const std::string& filepath,
+    unsigned int fontSize,
+    float& aspectRatio
+) {
+    aspectRatio = 0.0f;
+
+    if (filepath.empty() || fontSize == 0) {
+        return false;
+    }
+
+    FT_Library library = nullptr;
+    FT_Face face = nullptr;
+
+    if (FT_Init_FreeType(&library)) {
+        return false;
+    }
+
+    bool success = false;
+
+    if (!FT_New_Face(library, filepath.c_str(), 0, &face) &&
+        !FT_Set_Pixel_Sizes(face, 0, fontSize) &&
+        !FT_Load_Char(face, 'M', FT_LOAD_DEFAULT)) {
+
+        const float advance =
+            static_cast<float>(face->glyph->advance.x) / 64.0f;
+
+        const float lineHeight =
+            static_cast<float>(face->size->metrics.height) / 64.0f;
+
+        if (advance > 0.0f && lineHeight > 0.0f) {
+            aspectRatio = advance / lineHeight;
+            success = true;
+        }
+    }
+
+    if (face) {
+        FT_Done_Face(face);
+    }
+
+    FT_Done_FreeType(library);
+
+    return success;
+}
+
 Font::~Font() {
     terminate();
 }
