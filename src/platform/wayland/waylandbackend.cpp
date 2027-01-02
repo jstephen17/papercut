@@ -15,7 +15,8 @@ bool WaylandBackend::init(
     const std::vector<std::vector<RGBColor>>& colors,
     bool colorEnabled,
     std::string font_path,
-    unsigned int font_size
+    unsigned int font_size,
+    const BackgroundColor& backgroundColor
 ) {
     if (graphicsContext.isInitialized() || !surfaces.empty()) {
         std::cerr << "Wayland backend is already initialized.\n";
@@ -117,7 +118,7 @@ bool WaylandBackend::init(
         return false;
     }
 
-    if (!render(lines, colors, colorEnabled)) {
+    if (!render(lines, colors, colorEnabled, backgroundColor)) {
         terminate();
         return false;
     }
@@ -128,7 +129,8 @@ bool WaylandBackend::init(
 bool WaylandBackend::render(
     const std::vector<std::string>& lines,
     const std::vector<std::vector<RGBColor>>& colors,
-    bool colorEnabled
+    bool colorEnabled,
+    const BackgroundColor& backgroundColor
 ) {
     if (!graphicsContext.isInitialized() || !font.isLoaded() ||
         !textRenderer.isInitialized() || surfaces.empty()) {
@@ -192,7 +194,13 @@ bool WaylandBackend::render(
         static_cast<GLsizei>(screenWidth),
         static_cast<GLsizei>(screenHeight)
     );
-    glClearColor(0.025f, 0.025f, 0.03f, 1.0f);
+    
+    glClearColor(
+        backgroundColor.r,
+        backgroundColor.g,
+        backgroundColor.b,
+        1.0f
+    );
     glClear(GL_COLOR_BUFFER_BIT);
 
     if (colorEnabled) {

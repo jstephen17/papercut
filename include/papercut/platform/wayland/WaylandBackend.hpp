@@ -6,6 +6,7 @@
 #include <papercut/renderer/Font.hpp>
 #include <papercut/renderer/TextRenderer.hpp>
 #include <papercut/converter/ASCIICharacter.hpp>
+#include <papercut/renderer/BackgroundColor.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -25,7 +26,8 @@ public:
         const std::vector<std::vector<RGBColor>>& colors,
         bool colorEnabled,
         std::string font_path,
-        unsigned int font_size
+        unsigned int font_size, 
+        const BackgroundColor& backgroundColor = {}
     );
 
     void terminate();
@@ -42,7 +44,8 @@ private:
     bool render(
         const std::vector<std::string>& lines,
         const std::vector<std::vector<RGBColor>>& colors,
-        bool colorEnabled
+        bool colorEnabled,
+        const BackgroundColor& backgroundColor = {}
     );
 
     WaylandDisplay display;

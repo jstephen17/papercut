@@ -2,16 +2,17 @@
 #include <papercut/converter/ConversionSettings.hpp>
 #include <papercut/converter/ImageData.hpp>
 #include <papercut/platform/wayland/WaylandBackend.hpp>
+#include <papercut/renderer/BackgroundColor.hpp>
+#include <papercut/renderer/Font.hpp>
 
 #include <cerrno>
 #include <csignal>
-#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <sstream>
 
-#include <cerrno>
 #include <cstring>
 #include <poll.h>
 #include <sys/signalfd.h>
@@ -36,16 +37,17 @@ void printUsage(std::ostream& out) {
         "  papercut --help\n"
         "  papercut set --help\n\n"
         "Options:\n"
-        "  --columns <number>       ASCII output width (default: 120)\n"
-        "  --charset <name>         basic, extended, or custom (default: basic)\n"
+        "  --columns <number>       ASCII output width (default: 180)\n"
+        "  --charset <name>         basic, extended, or custom (default: extended)\n"
         "  --custom-chars <chars>   Character ramp for custom charset\n"
         "  --brightness <number>    Brightness adjustment: -1.0 to 1.0\n"
         "  --contrast <number>      Contrast adjustment: 0.1 to 3.0\n"
         "  --threshold <number>     Enable threshold: 0.0 to 1.0\n"
         "  --preprocessing          Enable Chafa preprocessing\n"
-        "  --invertbrightness       Enable brightness inversion\n"
-        "  --monochrome             Display monochrome ascii (default)\n"
-        "  --color             Display colored ascii\n"
+        "  --darktodense            Enable darker pixels to use denser characters\n"
+        "  --monochrome             Display monochrome ascii\n"
+        "  --color                  Display colored ascii (default)\n"
+        "  --background <hex>       Background color (default: #000000)\n"
         "  -h, --help               Show this help\n";
 }
 
@@ -103,11 +105,43 @@ bool parseInt(
     }
 }
 
+bool parseHexColor(
+    const std::string& input,
+    BackgroundColor& color
+) {
+    std::string hex = input;
+
+    if (!hex.empty() && hex.front() == '#') {
+        hex.erase(hex.begin());
+    }
+
+    if (hex.size() != 6) {
+        return false;
+    }
+
+    unsigned int value = 0;
+
+    std::stringstream stream;
+    stream << std::hex << hex;
+
+    if (!(stream >> value) || !stream.eof()) {
+        return false;
+    }
+
+    color.r = static_cast<float>((value >> 16) & 0xFF) / 255.0f;
+    color.g = static_cast<float>((value >> 8) & 0xFF) / 255.0f;
+    color.b = static_cast<float>(value & 0xFF) / 255.0f;
+
+    return true;
+}
+
+
 bool parseSetCommand(
     int argc,
     char* argv[],
     std::string& imagePath,
-    ConversionSettings& settings
+    ConversionSettings& settings,
+    BackgroundColor& backgroundColor
 ) {
     if (argc < 3 || std::string(argv[2]) == "--help" ||
         std::string(argv[2]) == "-h") {
@@ -121,12 +155,12 @@ bool parseSetCommand(
         const std::string option = argv[i];
         std::string value;
 
-    if (option == "--color") {
-        settings.colorEnabled = true;
-    } else if (option == "--monochrome") {
-        settings.colorEnabled = false;
-    } else if (option == "--invertbrightness") {
-            settings.invertBrightness = true;
+        if (option == "--color") {
+            settings.colorEnabled = true;
+        } else if (option == "--monochrome") {
+            settings.colorEnabled = false;
+        } else if (option == "--darktodense") {
+            settings.darkToDense = true;
         }else if (option == "--preprocessing") {
             settings.preprocessingEnabled = true;
         } else if (option == "--columns") {
@@ -171,6 +205,15 @@ bool parseSetCommand(
                 return false;
             }
             settings.thresholdEnabled = true;
+        }else if (option == "--background") {
+            if (!readValue(i, argc, argv, option, value)) {
+                return false;
+            }
+
+            if (!parseHexColor(value, backgroundColor)) {
+                std::cerr << "Invalid background color. Use #RRGGBB.\n";
+                return false;
+            }
         } else if (option == "--help" || option == "-h") {
             printUsage(std::cout);
             return false;
@@ -307,7 +350,8 @@ bool runWaylandEventLoop(
 
 int runSet(
     const std::string& imagePath,
-    const ConversionSettings& settings
+    const ConversionSettings& settings,
+    BackgroundColor backgroundColor
 ) {
     ImageData image;
     if (!image.loadFromFile(imagePath)) {
@@ -355,7 +399,14 @@ int runSet(
 
     WaylandBackend backend;
 
-    if (!backend.init(converter.getLines(), converter.getColors(), settings.colorEnabled, settings.fontpath, settings.fontsize)) {
+    if (!backend.init(
+            converter.getLines(), 
+            converter.getColors(), 
+            settings.colorEnabled, 
+            settings.fontpath, 
+            settings.fontsize,
+            backgroundColor)) 
+    {
         close(signalFd);
         sigprocmask(SIG_SETMASK, &previousMask, nullptr);
         return 1;
@@ -406,15 +457,20 @@ int main(int argc, char* argv[]) {
 
     std::string imagePath;
     ConversionSettings settings;
+    BackgroundColor backgroundColor;
 
     settings.fontpath = DEFAULT_FONT_PATH;
     settings.fontsize = DEFAULT_FONT_SIZE;
 
+    if (!parseSetCommand(argc, argv, imagePath, settings, backgroundColor)) {
+        return 1;
+    }
+
     float characterAspectRatio = 0.0f;
 
     if (!Font::measureCharacterAspectRatio(
-            "assets/fonts/JetBrainsMonoNerdFont-Medium.ttf",
-            18,
+            settings.fontpath,
+            settings.fontsize,
             characterAspectRatio)) {
         std::cerr << "Failed to measure font metrics.\n";
         return 1;
@@ -422,9 +478,5 @@ int main(int argc, char* argv[]) {
 
     settings.characterAspectRatio = characterAspectRatio;
 
-    if (!parseSetCommand(argc, argv, imagePath, settings)) {
-        return 1;
-    }
-
-    return runSet(imagePath, settings);
+    return runSet(imagePath, settings, backgroundColor);
 }

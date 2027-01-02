@@ -12,7 +12,7 @@ struct ConversionSettings {
     int columns = 180;
     float characterAspectRatio = 0.5f;
 
-    CharacterSet characterSet = CharacterSet::Basic;
+    CharacterSet characterSet = CharacterSet::Extended;
     std::string customCharacters;
 
     // Image adjustments
@@ -21,12 +21,12 @@ struct ConversionSettings {
 
     // Optional binary threshold
     bool thresholdEnabled = false;
-    float brightnessThreshold = 0.25f;  // 0.0 to 1.0
+    float brightnessThreshold = 0.0f;  // 0.0 to 1.0
 
     // Chafa preprocessing
     bool preprocessingEnabled = false;
-    bool invertBrightness = false;
-    bool colorEnabled = false;
+    bool darkToDense = false;           // Dark pixels use denser characters.
+    bool colorEnabled = true;
 
     std::string fontpath = "";
     unsigned int fontsize = 18;

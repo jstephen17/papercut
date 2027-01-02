@@ -73,6 +73,18 @@ unsigned char adjustChannel(
     );
 }
 
+RGBColor adjustColor(
+    const RGBColor& color,
+    float brightness,
+    float contrast
+) {
+    return {
+        adjustChannel(color.r, brightness, contrast),
+        adjustChannel(color.g, brightness, contrast),
+        adjustChannel(color.b, brightness, contrast)
+    };
+}
+
 float calculateLuminance(
     unsigned char red,
     unsigned char green,
@@ -84,6 +96,7 @@ float calculateLuminance(
         0.0722f * blue
     ) / 255.0f;
 }
+
 
 bool preparePixels(
     const ImageData& image,
@@ -100,22 +113,11 @@ bool preparePixels(
         red = adjustChannel(red, settings.brightness, settings.contrast);
         green = adjustChannel(green, settings.brightness, settings.contrast);
         blue = adjustChannel(blue, settings.brightness, settings.contrast);
-
-        if (settings.thresholdEnabled) {
-            const float luminance =
-                calculateLuminance(red, green, blue);
-
-            const unsigned char result =
-                luminance >= settings.brightnessThreshold ? 255 : 0;
-
-            red = result;
-            green = result;
-            blue = result;
-        }
     }
 
     return true;
 }
+
 
 float calculateCellBrightness(
     const std::vector<unsigned char>& pixels,
@@ -167,6 +169,35 @@ float calculateCellBrightness(
     return static_cast<float>(totalBrightness / pixelCount);
 }
 
+float srgbToLinear(float value) {
+    value /= 255.0f;
+
+    if (value <= 0.04045f) {
+        return value / 12.92f;
+    }
+
+    return std::pow(
+        (value + 0.055f) / 1.055f,
+        2.4f
+    );
+}
+
+std::uint8_t linearToSrgb(double value) {
+    value = std::clamp(value, 0.0, 1.0);
+
+    double srgb;
+
+    if (value <= 0.0031308) {
+        srgb = value * 12.92;
+    } else {
+        srgb = 1.055 * std::pow(value, 1.0 / 2.4) - 0.055;
+    }
+
+    return static_cast<std::uint8_t>(
+        std::round(srgb * 255.0)
+    );
+}
+
 RGBColor calculateCellColor(
     const std::vector<unsigned char>& pixels,
     int imageWidth,
@@ -201,9 +232,9 @@ RGBColor calculateCellColor(
             const double alpha =
                 static_cast<double>(pixels[index + 3]) / 255.0;
 
-            totalRed += pixels[index] * alpha;
-            totalGreen += pixels[index + 1] * alpha;
-            totalBlue += pixels[index + 2] * alpha;
+            totalRed += srgbToLinear(pixels[index]) * alpha;
+            totalGreen += srgbToLinear(pixels[index + 1]) * alpha;
+            totalBlue += srgbToLinear(pixels[index + 2]) * alpha;
 
             totalAlpha += alpha;
         }
@@ -214,31 +245,25 @@ RGBColor calculateCellColor(
     }
 
     return {
-        static_cast<std::uint8_t>(
-            std::round(totalRed / totalAlpha)
-        ),
-        static_cast<std::uint8_t>(
-            std::round(totalGreen / totalAlpha)
-        ),
-        static_cast<std::uint8_t>(
-            std::round(totalBlue / totalAlpha)
-        )
+        linearToSrgb(totalRed / totalAlpha),
+        linearToSrgb(totalGreen / totalAlpha),
+        linearToSrgb(totalBlue / totalAlpha)
     };
 }
 
 char selectCharacter(
     float brightness,
     const std::string& ramp,
-    bool invertBrightness=false
+    bool darkToDense=false
 ) {
     brightness = std::clamp(brightness, 0.0f, 1.0f);
 
-    // Bright pixels use sparse characters.
-    // Dark pixels use dense characters.
-    float density = 1.0f - brightness;
+    // Dark pixels use sparse characters.
+    // Bright pixels use dense characters.
+    float density = brightness;
 
-    if(invertBrightness){
-        density = brightness;
+    if(darkToDense){
+        density = 1.0f - brightness;
     }
 
     const std::size_t index = static_cast<std::size_t>(
@@ -435,8 +460,8 @@ bool ASCIIConverter::convert(
                 y
             );
 
-            const RGBColor color = calculateCellColor(
-                processedPixels,
+            const RGBColor sampledColor = calculateCellColor(
+                image.pixels,
                 image.width,
                 image.height,
                 columns,
@@ -445,11 +470,36 @@ bool ASCIIConverter::convert(
                 y
             );
 
-            line += selectCharacter(
-                brightness,
-                ramp,
-                settings.invertBrightness
+            const RGBColor color = adjustColor(
+                sampledColor,
+                settings.brightness,
+                settings.contrast
             );
+
+            
+            char character;
+
+            if (
+                settings.thresholdEnabled &&
+                (
+                    settings.darkToDense
+                        ? brightness >= settings.brightnessThreshold
+                        : brightness <= settings.brightnessThreshold
+                )
+            ) {
+                character = settings.darkToDense
+                    ? ramp.back()
+                    : ramp.front();
+            } else {
+                character = selectCharacter(
+                    brightness,
+                    ramp,
+                    settings.darkToDense
+                );
+            }
+
+            line += character;
+
 
             colorLine.push_back(color);
         }
